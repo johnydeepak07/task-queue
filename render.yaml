@@ -1,0 +1,43 @@
+# Render Blueprint: Dashboard → New → Blueprint → pick this repo.
+# Creates the Redis (Key Value) instance, the API, and one worker, and wires
+# REDIS_URL between them so nothing has to be copied by hand.
+services:
+  - type: keyvalue
+    name: task-queue-redis
+    plan: free
+    # The default policy evicts keys under memory pressure, which for a queue
+    # means silently dropping tasks. Refuse writes instead.
+    maxmemoryPolicy: noeviction
+    ipAllowList: []   # internal connections only
+
+  - type: web
+    name: task-queue-api
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn api.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: task-queue-redis
+          property: connectionString
+      - key: ALLOWED_ORIGINS
+        sync: false   # set to your Vercel URL after deploying the dashboard
+
+  # Background workers have no free plan on Render.
+  - type: worker
+    name: task-queue-worker-cpu
+    runtime: python
+    plan: starter
+    buildCommand: pip install -r requirements.txt
+    startCommand: python -m worker.worker
+    envVars:
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: task-queue-redis
+          property: connectionString
+      - key: PRIMARY_LANE
+        value: cpu
