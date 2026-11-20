@@ -221,6 +221,10 @@ __marimo__/
 .env
 node_modules/
 dashboard/build/
+dashboard/dist/
+*.tsbuildinfo
 outputs/*
 !outputs/architecture.png
 !outputs/throughput.png
+!outputs/dashboard.png
+!outputs/demo.gif
