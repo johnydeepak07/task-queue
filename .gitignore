@@ -226,5 +226,6 @@ dashboard/dist/
 outputs/*
 !outputs/architecture.png
 !outputs/throughput.png
+!outputs/throughput_io.png
 !outputs/dashboard.png
 !outputs/demo.gif

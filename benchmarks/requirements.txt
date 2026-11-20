@@ -1,0 +1,4 @@
+# Benchmark-only dependencies, kept out of the root requirements.txt so the
+# API and worker images on Render don't install a plotting library.
+-r ../requirements.txt
+matplotlib==3.11.2
