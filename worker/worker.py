@@ -102,10 +102,16 @@ class Worker:
                 return True
         return False
 
-    def run(self):
+    def run(self, handle_signals: bool = True):
+        """
+        handle_signals=False is for running inside another process's thread
+        (signal handlers can only be installed from the main thread); the
+        owner calls stop() instead.
+        """
         self.running = True
-        signal.signal(signal.SIGTERM, self._shutdown)
-        signal.signal(signal.SIGINT, self._shutdown)
+        if handle_signals:
+            signal.signal(signal.SIGTERM, self._shutdown)
+            signal.signal(signal.SIGINT, self._shutdown)
 
         print(f'[{self.worker_id}] started, primary lane = {self.primary_lane}', flush=True)
 
@@ -121,14 +127,17 @@ class Worker:
 
         print(f'[{self.worker_id}] stopped cleanly', flush=True)
 
-    def _shutdown(self, signum, frame):
+    def stop(self):
         """
         Finish the task in flight, then exit.
         Killing mid-task would leave the message unacked — recoverable,
         but a clean exit is better than relying on the reclaim path.
         """
-        print(f'[{self.worker_id}] shutdown signal received', flush=True)
         self.running = False
+
+    def _shutdown(self, signum, frame):
+        print(f'[{self.worker_id}] shutdown signal received', flush=True)
+        self.stop()
 
 
 if __name__ == '__main__':

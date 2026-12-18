@@ -1,6 +1,9 @@
 # api/main.py
 import os
 import time
+import socket
+import threading
+from contextlib import asynccontextmanager
 from typing import Literal
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
@@ -9,14 +12,43 @@ from pydantic import BaseModel, Field
 from prometheus_client import generate_latest, CONTENT_TYPE_LATEST
 
 from taskqueue.streams import TaskQueue
-from taskqueue.models import Task
+from taskqueue.models import Task, LANES
 from worker.handlers import HANDLERS
+from worker.worker import Worker
 from monitor.metrics import QUEUE_DEPTH, PENDING_DEPTH, DEAD_LETTER_DEPTH
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    """
+    EMBEDDED_WORKERS=N runs N workers as threads inside the API process, for
+    hosts where a separate worker service costs money (Render has no free
+    background-worker plan). Primary lanes rotate cpu, io, ml so every lane
+    has a home worker; work-stealing still applies across all of them.
+    """
+    count = int(os.getenv('EMBEDDED_WORKERS', '0'))
+    host = socket.gethostname()
+    workers = [Worker(f'{host}-embedded-{i}', LANES[i % len(LANES)]) for i in range(count)]
+    threads = [
+        threading.Thread(target=w.run, kwargs={'handle_signals': False}, daemon=True)
+        for w in workers
+    ]
+    for t in threads:
+        t.start()
+
+    yield
+
+    for w in workers:
+        w.stop()
+    for t in threads:
+        t.join(timeout=10)
+
 
 app = FastAPI(
     title='Distributed Task Queue',
     description='Redis Streams task queue with work-stealing workers and Prometheus observability',
     version='1.0.0',
+    lifespan=lifespan,
 )
 
 # Comma-separated, e.g. "https://task-queue.vercel.app,http://localhost:5173"

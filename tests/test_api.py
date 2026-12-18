@@ -1,4 +1,5 @@
 # tests/test_api.py
+import time
 from fastapi.testclient import TestClient
 from api.main import app
 from taskqueue.streams import TaskQueue
@@ -71,6 +72,20 @@ def test_dead_letter_endpoint_lists_failures():
 
 def test_handlers_lists_dispatch_table():
     assert 'sort_numbers' in client.get('/handlers').json()['handlers']
+
+
+def test_embedded_workers_drain_the_queue(monkeypatch):
+    monkeypatch.setenv('EMBEDDED_WORKERS', '2')
+    with TestClient(app) as embedded:
+        embedded.post('/tasks/bulk?count=5', json={'handler': 'sort_numbers', 'lane': 'io'})
+
+        deadline = time.time() + 10
+        while time.time() < deadline:
+            if embedded.get('/queue/stats').json()['total_queued'] == 0:
+                break
+            time.sleep(0.1)
+
+        assert embedded.get('/queue/stats').json()['total_queued'] == 0
 
 
 def test_metrics_endpoint_serves_prometheus_format():

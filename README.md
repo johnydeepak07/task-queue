@@ -175,7 +175,9 @@ Worker metrics are served by each worker on `METRICS_PORT` (default 8001); queue
 
 ## Deployment
 
-**Render (API, worker, Redis):** Dashboard → New → Blueprint → select this repo. `render.yaml` creates a Key Value (Redis) instance with `noeviction` — the default policy would silently evict queued tasks under memory pressure — plus the API web service and a CPU worker, all wired to the same `REDIS_URL`. Background workers need a paid plan; the API and Redis run on free.
+**Render (API, workers, Redis) — free:** Dashboard → New → Blueprint → select this repo. `render.yaml` creates a Key Value (Redis) instance with `noeviction` — the default policy would silently evict queued tasks under memory pressure — and the API web service, wired to the same `REDIS_URL`.
+
+Render has no free background-worker plan, so in production the workers run as threads inside the API: setting `EMBEDDED_WORKERS=2` makes the API start two workers on startup (primary lanes `cpu` and `io`) and stop them cleanly on shutdown. The code path is the same `Worker` class; with more budget, drop the variable and run `python -m worker.worker` as a separate Background Worker service to scale workers independently of the API. Locally and in Docker the workers stay separate processes.
 
 **Vercel (dashboard):** import the repo, set **Root Directory** to `dashboard`, and add `VITE_API_URL` = your Render API URL. Vite bakes it in at build time, so redeploy after changing it. Then set `ALLOWED_ORIGINS` on the Render API to your Vercel URL.
 

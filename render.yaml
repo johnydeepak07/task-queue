@@ -1,6 +1,8 @@
 # Render Blueprint: Dashboard → New → Blueprint → pick this repo.
-# Creates the Redis (Key Value) instance, the API, and one worker, and wires
-# REDIS_URL between them so nothing has to be copied by hand.
+# Creates the Redis (Key Value) instance and the API, wires REDIS_URL between
+# them, and runs the workers as threads inside the API. Everything is on free
+# plans — Render has no free background-worker plan, so a separate worker
+# service would cost money.
 services:
   - type: keyvalue
     name: task-queue-redis
@@ -23,21 +25,7 @@ services:
           type: keyvalue
           name: task-queue-redis
           property: connectionString
+      - key: EMBEDDED_WORKERS
+        value: '2'
       - key: ALLOWED_ORIGINS
         sync: false   # set to your Vercel URL after deploying the dashboard
-
-  # Background workers have no free plan on Render.
-  - type: worker
-    name: task-queue-worker-cpu
-    runtime: python
-    plan: 0.5c-512mb
-    buildCommand: pip install -r requirements.txt
-    startCommand: python -m worker.worker
-    envVars:
-      - key: REDIS_URL
-        fromService:
-          type: keyvalue
-          name: task-queue-redis
-          property: connectionString
-      - key: PRIMARY_LANE
-        value: cpu
