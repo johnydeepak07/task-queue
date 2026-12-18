@@ -30,7 +30,7 @@ services:
   - type: worker
     name: task-queue-worker-cpu
     runtime: python
-    plan: starter
+    plan: 0.5c-512mb
     buildCommand: pip install -r requirements.txt
     startCommand: python -m worker.worker
     envVars:
